@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>VIBE CORE | QUANTUM SINTONY</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;900&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --accent: #00ffaa; --world: #ffcc00; --magenta: #ff00ff; --bg: #000000; --panel: rgba(0, 0, 0, 0.9); }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body, html { width: 100%; height: 100%; background: var(--bg); color: #fff; font-family: 'Rajdhani', sans-serif; overflow: hidden; }
+
+        /* Background & Visuals */
+        #bg-canvas { position: absolute; top: 0; left: 0; z-index: 1; filter: contrast(1.3) brightness(1.1); }
+        .vignette { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle, transparent 10%, #000 100%); z-index: 2; pointer-events: none; }
+
+        /* Main Grid Structure (PC Default) */
+        .app-container {
+            position: relative; z-index: 10; height: 100vh; height: 100dvh; width: 100vw;
+            display: grid; grid-template-columns: 320px 1fr; grid-template-rows: 90px 1fr 110px;
+            grid-template-areas: "side top" "side main" "footer footer";
+        }
+
+        /* Top Bar - Categories */
+        .top-command {
+            grid-area: top; background: rgba(0, 0, 0, 0.75); border-bottom: 1px solid rgba(0, 255, 170, 0.2);
+            backdrop-filter: blur(30px); display: flex; align-items: center; padding: 0 20px; gap: 12px; 
+            overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+        }
+        .top-command::-webkit-scrollbar { display: none; }
+        
+        .cmd-btn {
+            background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.1); color: #fff; font-family: 'Orbitron'; font-size: 10px; font-weight: 900;
+            padding: 12px 25px; border-radius: 4px; cursor: pointer; white-space: nowrap; transition: 0.3s; letter-spacing: 2px; text-transform: uppercase;
+        }
+        .cmd-btn:hover, .cmd-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(0, 255, 170, 0.15); box-shadow: 0 0 25px var(--accent); }
+
+        /* Sidebar - Station List */
+        aside { grid-area: side; background: var(--panel); border-right: 1px solid rgba(255, 255, 255, 0.1); backdrop-filter: blur(40px); padding: 20px; display: flex; flex-direction: column; overflow: hidden; }
+        #search-input { width: 100%; background: rgba(255,255,255,0.05); border: 1px solid rgba(0,255,170,0.3); border-radius: 6px; padding: 12px; color: #fff; font-family: 'Rajdhani'; outline: none; margin-bottom: 20px; font-size: 16px; }
+        .station-list-wrap { flex: 1; overflow-y: auto; scrollbar-width: thin; }
+        .station-list-wrap::-webkit-scrollbar { width: 4px; }
+        .station-list-wrap::-webkit-scrollbar-thumb { background: var(--accent); }
+        .station-card { display: flex; align-items: center; gap: 15px; padding: 12px; background: rgba(255, 255, 255, 0.03); border-radius: 10px; margin-bottom: 10px; cursor: pointer; transition: 0.3s; border: 1px solid transparent; }
+        .station-card:hover, .station-card.active { background: rgba(0, 255, 170, 0.1); border-color: var(--accent); transform: translateX(8px); }
+        .station-card img { width: 45px; height: 45px; border-radius: 6px; object-fit: cover; }
+
+        /* Main Visualizer Core */
+        main { grid-area: main; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+        .core-wrap { position: relative; width: 400px; height: 400px; display: flex; align-items: center; justify-content: center; }
+        .core-sphere {
+            width: 180px; height: 180px; background: #000; border-radius: 50%; border: 2px solid var(--accent); z-index: 5; transition: 0.05s;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; box-shadow: 0 0 50px var(--accent);
+        }
+        #brand-title { font-family: 'Orbitron'; font-weight: 900; font-size: 20px; color: #fff; letter-spacing: 5px; line-height: 1.1; }
+
+        /* Footer Player */
+        footer { grid-area: footer; background: rgba(0, 0, 0, 0.95); border-top: 1px solid rgba(255, 255, 255, 0.1); display: flex; align-items: center; justify-content: space-between; padding: 0 50px; backdrop-filter: blur(40px); z-index: 30; }
+        .track-info { display: flex; align-items: center; gap: 20px; width: 350px; overflow: hidden; }
+        #track-img { width: 60px; height: 60px; border-radius: 50%; border: 2px solid var(--accent); object-fit: cover; }
+        .player-controls { display: flex; align-items: center; gap: 40px; }
+        .p-btn { background: none; border: none; fill: #fff; cursor: pointer; width: 35px; height: 35px; transition: 0.2s; }
+        .p-btn:hover { fill: var(--accent); transform: scale(1.1); }
+        .play-main { width: 70px; height: 70px; background: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+        .play-main svg { fill: #000; width: 30px; }
+        .vol-slider-wrap { display: flex; align-items:center; gap:15px; width:200px; justify-content:flex-end; }
+
+        /* Gateway Screen */
+        #gateway { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 10000; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+        #gate-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; }
+        .gate-content { position: relative; z-index: 1; padding: 20px; }
+        #gateway h1 { font-family: 'Orbitron'; font-size: clamp(2rem, 10vw, 5rem); letter-spacing: 25px; color: #fff; margin-bottom: 20px; text-shadow: 0 0 50px var(--accent); }
+        .copy-container { max-width: 900px; margin-bottom: 60px; }
+        .copy-pt { font-size: 1.1rem; color: var(--accent); text-transform: uppercase; letter-spacing: 4px; font-weight: 700; margin-bottom: 10px; }
+        .boot-btn { background: transparent; border: 2px solid var(--accent); color: var(--accent); padding: 20px 80px; font-family: 'Orbitron'; cursor: pointer; font-size: clamp(1rem, 5vw, 26px); letter-spacing: 15px; box-shadow: 0 0 50px var(--accent); transition: 0.5s; }
+        .boot-btn:hover { background: var(--accent); color: #000; transform: scale(1.1); }
+
+        /* =============================================
+           AJUSTES ESPECÍFICOS PARA CELULAR 
+           ============================================= */
+        @media (max-width: 1024px) {
+            .app-container {
+                grid-template-columns: 1fr;
+                grid-template-rows: 70px 180px 1fr 100px;
+                grid-template-areas: 
+                    "top"
+                    "main"
+                    "side"
+                    "footer";
+            }
+
+            /* Topo Mobile: Chips de categoria com scroll horizontal */
+            .top-command {
+                padding: 0 10px;
+                gap: 8px;
+                height: 70px;
+                background: rgba(0, 0, 0, 0.9);
+            }
+            .cmd-btn {
+                padding: 10px 18px;
+                font-size: 9px;
+                border-radius: 20px; /* Estilo chip */
+            }
+
+            /* Visualizador compacto */
+            .core-wrap {
+                height: 160px;
+                transform: scale(0.45);
+            }
+
+            /* Lista de Rádios Mobile */
+            aside {
+                border-right: none;
+                border-top: 1px solid rgba(0, 255, 170, 0.2);
+                padding: 15px 10px;
+            }
+            .station-card {
+                padding: 12px;
+                margin-bottom: 6px;
+            }
+
+            /* Rodapé Mobile: Volume e Play integrados */
+            footer {
+                padding: 0 15px;
+                justify-content: center;
+                gap: 15px;
+            }
+            .track-info {
+                display: none; /* Esconde info para caber volume + botões */
+            }
+            .player-controls {
+                gap: 20px;
+            }
+            .play-main {
+                width: 55px;
+                height: 55px;
+            }
+            .p-btn {
+                width: 25px;
+            }
+            
+            /* Volume Mobile: Pequeno e embutido no footer */
+            .vol-slider-wrap {
+                width: auto;
+                gap: 8px;
+            }
+            #vol-slider {
+                width: 60px; /* Slider menor para caber */
+            }
+            #mute-btn svg {
+                width: 18px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="gateway">
+        <canvas id="gate-canvas"></canvas>
+        <div class="gate-content">
+            <h1>VIBE CORE</h1>
+            <div class="copy-container">
+                <p class="copy-pt">CONECTE-SE ÀS MELHORES RÁDIOS DO MUNDO.<br>EXPERIMENTE A FREQUÊNCIA DA VIDA EM ALTA DEFINIÇÃO.</p>
+                <p style="opacity:0.5; font-size: 0.9rem; letter-spacing: 4px; text-transform: uppercase;">CONNECT TO THE WORLD'S BEST RADIOS.<br>EXPERIENCE THE FREQUENCY OF LIFE IN HIGH DEFINITION.</p>
+            </div>
+            <button class="boot-btn" onclick="ignite()">ENTRAR</button>
+        </div>
+    </div>
+
+    <canvas id="bg-canvas"></canvas>
+    <div class="vignette"></div>
+
+    <div class="app-container">
+        <nav class="top-command">
+            <button class="cmd-btn" onclick="loadWorldTop(this)" style="border-color:var(--world); color:var(--world);">MUNDIAL</button>
+            <button class="cmd-btn active" onclick="loadRadios('brazil', this)">BRASIL</button>
+            <button class="cmd-btn" onclick="loadRadios('sertanejo', this)">SERTANEJO</button>
+            <button class="cmd-btn" onclick="loadRadios('hiphop', this)">HIP-HOP</button>
+            <button class="cmd-btn" onclick="loadRadios('dance', this)">ELETRÔNICA</button>
+            <button class="cmd-btn" onclick="loadRadios('rock', this)">ROCK</button>
+            <button class="cmd-btn" onclick="loadRadios('jazz', this)">JAZZ</button>
+            <button class="cmd-btn" onclick="loadRadios('lofi', this)">LO-FI</button>
+        </nav>
+
+        <aside>
+            <input type="text" id="search-input" placeholder="BUSCAR RÁDIO, CIDADE OU PAÍS..." autocomplete="off">
+            <div class="station-list-wrap" id="station-list"></div>
+        </aside>
+
+        <main>
+            <div class="core-wrap">
+                <canvas id="core-visualizer" width="500" height="500" style="position:absolute;"></canvas>
+                <div class="core-sphere" id="orb">
+                    <div id="brand-title">VIBE<br>CORE</div>
+                    <div id="status-tag" style="font-size: 8px; opacity: 0.5; letter-spacing: 2px;">READY</div>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <div class="track-info">
+                <img src="https://via.placeholder.com/60" id="track-img">
+                <div style="overflow: hidden;">
+                    <h2 id="cur-name" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--accent); font-size: 18px;">SINTONIZE</h2>
+                    <p id="cur-sub" style="font-size: 10px; opacity: 0.5;">AGUARDANDO SINAL</p>
+                </div>
+            </div>
+
+            <div class="player-controls">
+                <button class="p-btn" onclick="prevStation()">
+                    <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+                </button>
+                <div class="play-main" onclick="togglePlay()">
+                    <svg id="play-icon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                </div>
+                <button class="p-btn" onclick="nextStation()">
+                    <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                </button>
+            </div>
+
+            <div class="vol-slider-wrap">
+                <button onclick="toggleMute()" id="mute-btn" style="background:none; border:none; fill:#fff; cursor:pointer;">
+                    <svg id="mute-icon" width="22" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+                </button>
+                <input type="range" id="vol-slider" min="0" max="1" step="0.01" value="0.8" oninput="setVol(this.value)" style="accent-color: var(--accent); cursor: pointer;">
+            </div>
+        </footer>
+    </div>
+
+    <audio id="player" crossorigin="anonymous"></audio>
+
+<script>
+    const player = document.getElementById('player');
+    const playIcon = document.getElementById('play-icon');
+    const bgCanvas = document.getElementById('bg-canvas');
+    const bgCtx = bgCanvas.getContext('2d');
+    const coreCanvas = document.getElementById('core-visualizer');
+    const cCtx = coreCanvas.getContext('2d');
+    const gateCanvas = document.getElementById('gate-canvas');
+    const gCtx = gateCanvas.getContext('2d');
+    const listWrap = document.getElementById('station-list');
+    const searchInput = document.getElementById('search-input');
+
+    let audioCtx, analyser, dataArray, source;
+    let stations = [], currentIndex = 0;
+    let isPlaying = false, hue = 150, particles = [], gateParticles = [];
+    let initialLoad = true;
+
+    // --- GATEWAY ---
+    function initGate() {
+        gateCanvas.width = window.innerWidth; gateCanvas.height = window.innerHeight;
+        for(let i=0; i<40; i++) {
+            gateParticles.push({
+                x: Math.random() * gateCanvas.width, y: Math.random() * gateCanvas.height,
+                r: Math.random() * 20 + 5, spX: (Math.random()-0.5)*5, spY: (Math.random()-0.5)*5,
+                color: `hsla(${Math.random()*360}, 100%, 50%, 0.3)`
+            });
+        }
+        animateGate();
+    }
+    function animateGate() {
+        if(document.getElementById('gateway').style.display === 'none') return;
+        requestAnimationFrame(animateGate);
+        gCtx.fillStyle = 'rgba(0,0,0,0.05)'; gCtx.fillRect(0,0,gateCanvas.width, gateCanvas.height);
+        gateParticles.forEach(p => {
+            gCtx.strokeStyle = p.color; gCtx.beginPath(); gCtx.arc(p.x, p.y, p.r, 0, Math.PI*2); gCtx.stroke();
+            p.x += p.spX; p.y += p.spY;
+            if(p.x < 0 || p.x > gateCanvas.width) p.spX *= -1;
+            if(p.y < 0 || p.y > gateCanvas.height) p.spY *= -1;
+        });
+    }
+
+    function ignite() {
+        document.getElementById('gateway').style.opacity = '0';
+        setTimeout(() => document.getElementById('gateway').style.display = 'none', 1000);
+        
+        if(!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            analyser = audioCtx.createAnalyser(); 
+            analyser.fftSize = 256;
+            source = audioCtx.createMediaElementSource(player);
+            source.connect(analyser); 
+            analyser.connect(audioCtx.destination);
+            dataArray = new Uint8Array(analyser.frequencyBinCount);
+        }
+        
+        loadRadios('brazil'); // Carrega lista e dispara rádio aleatória
+        createParticles(); animate();
+    }
+
+    // --- MEDIA SESSION (BACKGROUND PLAY) ---
+    function updateMediaSession(s) {
+        if ('mediaSession' in navigator) {
+            navigator.mediaSession.metadata = new MediaMetadata({
+                title: s.name,
+                artist: s.country + (s.state ? ` - ${s.state}` : ''),
+                artwork: [{ src: s.favicon || 'https://via.placeholder.com/512', sizes: '512x512', type: 'image/png' }]
+            });
+            navigator.mediaSession.setActionHandler('play', togglePlay);
+            navigator.mediaSession.setActionHandler('pause', togglePlay);
+            navigator.mediaSession.setActionHandler('nexttrack', nextStation);
+            navigator.mediaSession.setActionHandler('previoustrack', prevStation);
+        }
+    }
+
+    // --- LOGICA DE RADIOS ---
+    async function loadRadios(tag, btn) {
+        if(btn) { document.querySelectorAll('.cmd-btn').forEach(b => b.classList.remove('active')); btn.classList.add('active'); }
+        listWrap.innerHTML = "<p style='font-size:12px; opacity:0.3; padding:20px;'>SINTONIZANDO...</p>";
+        try {
+            const res = await fetch(`https://de1.api.radio-browser.info/json/stations/bytag/${tag}?limit=80&order=clickcount&reverse=true`);
+            stations = await res.json();
+            renderStations(stations);
+            
+            // Tocar Aleatória no início
+            if(initialLoad && stations.length > 0) {
+                const randomIdx = Math.floor(Math.random() * stations.length);
+                playStation(randomIdx);
+                initialLoad = false;
+            }
+        } catch (e) { listWrap.innerHTML = "Erro."; }
+    }
+
+    async function loadWorldTop(btn) {
+        if(btn) { document.querySelectorAll('.cmd-btn').forEach(b => b.classList.remove('active')); btn.classList.add('active'); }
+        listWrap.innerHTML = "<p style='font-size:12px; opacity:0.3; padding:20px;'>SCANNING WORLD...</p>";
+        try {
+            const res = await fetch(`https://de1.api.radio-browser.info/json/stations/topclick/80`);
+            stations = await res.json();
+            renderStations(stations);
+        } catch (e) { listWrap.innerHTML = "Erro."; }
+    }
+
+    function renderStations(data) {
+        listWrap.innerHTML = "";
+        data.forEach((s, i) => {
+            const card = document.createElement('div');
+            card.className = 'station-card'; card.id = `station-${i}`;
+            card.onclick = () => playStation(i, data);
+            const img = s.favicon || `https://ui-avatars.com/api/?name=${encodeURIComponent(s.name)}&background=00ffaa&color=000`;
+            card.innerHTML = `<img src="${img}" onerror="this.src='https://via.placeholder.com/45'"><div style="overflow:hidden"><div>${s.name}</div><small style="opacity:0.5">${s.country} ${s.state ? '- ' + s.state : ''}</small></div>`;
+            listWrap.appendChild(card);
+        });
+    }
+
+    searchInput.oninput = () => {
+        const query = searchInput.value.toLowerCase();
+        const filtered = stations.filter(s => 
+            s.name.toLowerCase().includes(query) || 
+            (s.country && s.country.toLowerCase().includes(query)) ||
+            (s.state && s.state.toLowerCase().includes(query))
+        );
+        renderStations(filtered);
+    };
+
+    function playStation(index, list = stations) {
+        if(!list[index]) return;
+        const s = list[index];
+        currentIndex = stations.indexOf(s);
+        
+        player.pause();
+        player.src = s.url_resolved;
+        player.play().then(() => {
+            document.getElementById('status-tag').innerText = "STREAMING";
+            updateMediaSession(s);
+        }).catch(() => nextStation()); 
+
+        document.querySelectorAll('.station-card').forEach(c => c.classList.remove('active'));
+        const activeCard = document.getElementById(`station-${index}`);
+        if(activeCard) activeCard.classList.add('active');
+
+        document.getElementById('cur-name').innerText = s.name;
+        document.getElementById('cur-sub').innerText = s.country + (s.state ? ` | ${s.state}` : '');
+        document.getElementById('track-img').src = s.favicon || `https://ui-avatars.com/api/?name=${encodeURIComponent(s.name)}&background=00ffaa&color=000`;
+        playIcon.innerHTML = `<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>`;
+        isPlaying = true;
+        if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function togglePlay() {
+        if(player.paused) { player.play(); playIcon.innerHTML = `<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>`; isPlaying = true; }
+        else { player.pause(); playIcon.innerHTML = `<path d="M8 5v14l11-7z"/>`; isPlaying = false; }
+    }
+
+    function nextStation() {
+        currentIndex = (currentIndex + 1) % stations.length;
+        playStation(currentIndex);
+    }
+
+    function prevStation() {
+        currentIndex = (currentIndex - 1 + stations.length) % stations.length;
+        playStation(currentIndex);
+    }
+
+    function toggleMute() {
+        player.muted = !player.muted;
+        document.getElementById('mute-icon').style.fill = player.muted ? "#ff4444" : "#fff";
+    }
+
+    function setVol(v) { player.volume = v; }
+
+    // --- VISUAL ENGINE ---
+    function resize() { 
+        bgCanvas.width = window.innerWidth; bgCanvas.height = window.innerHeight; 
+        gateCanvas.width = window.innerWidth; gateCanvas.height = window.innerHeight; 
+    }
+    window.onresize = resize;
+    resize();
+
+    function createParticles() {
+        for(let i=0; i<80; i++) { 
+            particles.push({ 
+                x: Math.random()*bgCanvas.width, 
+                y: Math.random()*bgCanvas.height, 
+                size: Math.random()*2, 
+                vx: (Math.random()-0.5)*1.5, 
+                vy: (Math.random()-0.5)*1.5 
+            }); 
+        }
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        let bass = 0;
+        if(analyser && isPlaying) {
+            analyser.getByteFrequencyData(dataArray);
+            bass = dataArray[2];
+        }
+
+        hue = (hue + 0.3) % 360;
+        bgCtx.fillStyle = 'rgba(0,0,0,0.15)'; bgCtx.fillRect(0,0,bgCanvas.width, bgCanvas.height);
+        
+        if(isPlaying) {
+            let grad = bgCtx.createRadialGradient(bgCanvas.width/2, bgCanvas.height/2, 0, bgCanvas.width/2, bgCanvas.height/2, bgCanvas.width);
+            grad.addColorStop(0, `hsla(${hue}, 100%, 50%, ${bass/1200})`); 
+            grad.addColorStop(1, 'transparent');
+            bgCtx.fillStyle = grad; bgCtx.fillRect(0,0, bgCanvas.width, bgCanvas.height);
+        }
+
+        particles.forEach(p => {
+            let speed = 1 + (bass/50);
+            p.x += p.vx * speed; p.y += p.vy * speed;
+            if(p.x < 0) p.x = bgCanvas.width; if(p.x > bgCanvas.width) p.x = 0;
+            if(p.y < 0) p.y = bgCanvas.height; if(p.y > bgCanvas.height) p.y = 0;
+            bgCtx.fillStyle = `hsla(${hue}, 100%, 70%, 0.4)`; bgCtx.beginPath(); bgCtx.arc(p.x, p.y, p.size + (bass/60), 0, Math.PI*2); bgCtx.fill();
+        });
+
+        cCtx.clearRect(0,0,500,500);
+        if(dataArray && isPlaying) {
+            cCtx.beginPath();
+            for(let i=0; i<dataArray.length; i++) {
+                let v = dataArray[i]/128.0; let angle = (i/dataArray.length)*Math.PI*2;
+                let r = 110 + (v*55); let x = 250 + Math.cos(angle)*r; let y = 250 + Math.sin(angle)*r;
+                if(i===0) cCtx.moveTo(x,y); else cCtx.lineTo(x,y);
+            }
+            cCtx.closePath(); cCtx.strokeStyle = `hsla(${hue}, 100%, 50%, 1)`; cCtx.lineWidth = 3 + (bass/50); cCtx.stroke();
+            document.getElementById('orb').style.transform = `scale(${1 + bass/400})`;
+        }
+    }
+
+    initGate();
+</script>
+</body>
+</html>
